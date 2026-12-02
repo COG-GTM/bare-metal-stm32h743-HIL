@@ -146,7 +146,7 @@ BASELINE_DIR = build/baseline
 .PHONY: baseline
 baseline:
 	git worktree prune
-	if [ -d $(BASELINE_DIR) ]; then git -C $(BASELINE_DIR) checkout --detach $$(git rev-parse --verify $(BASELINE)^{commit}); \
+	if [ -d $(BASELINE_DIR) ]; then rev=$$(git rev-parse --verify $(BASELINE)^{commit}) || exit 1; git -C $(BASELINE_DIR) checkout --detach $$rev; \
 	else git worktree add --detach $(BASELINE_DIR) $(BASELINE); fi
 	$(MAKE) -C $(BASELINE_DIR) all host
 

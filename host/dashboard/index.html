@@ -152,7 +152,7 @@ const $ = s => document.querySelector(s);
 const COL = { before: getComputedStyle(document.documentElement).getPropertyValue('--before').trim(),
               after: getComputedStyle(document.documentElement).getPropertyValue('--after').trim() };
 let INFO = null, target = 'host', speed = 8, es = null;
-let data = { before: [], after: [] }, sc = null;
+let data = { before: [], after: [] }, runScenario = null;
 
 function seg(id, cb) {
   $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -160,7 +160,7 @@ function seg(id, cb) {
     $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v);
   });
 }
-seg('#target', v => { target = v; fillScenarios(); provenance(); });
+seg('#target', v => { target = v; fillScenarios(); provenance(); resetRun(); });
 seg('#speed', v => speed = +v);
 
 function provenance() {
@@ -244,7 +244,7 @@ function range(vals, minSpan, pad) {
 let raf = 0;
 function draw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawNow(); }); }
 function drawNow() {
-  const s = INFO && INFO.scenarios[$('#scenario').value];
+  const s = INFO && INFO.scenarios[runScenario || $('#scenario').value];
   const dur = s ? s.duration : 150;
   const all = [...data.before, ...data.after];
   const sp = (data.after.length ? data.after : data.before).map(r => [r.t, r.sp]);
@@ -258,7 +258,7 @@ function drawNow() {
   plot($('#c-u'), [
     { pts: data.before.map(r => [r.t, r.u / 1000]), color: COL.before },
     { pts: data.after.map(r => [r.t, r.u / 1000]), color: COL.after }],
-    { x: [0, dur], y: uR, zero: 0, bands: [[-1e9, 0], [INFO ? INFO.t_max / 1000 : 40, 1e9]], event: ev, eventLabel: evl,
+    { x: [0, dur], y: uR, zero: 0, bands: [[-1e9, 0], [INFO ? INFO.t_max / 1000 : 10, 1e9]], event: ev, eventLabel: evl,
       bandLabel: 'negative thrust: engine cannot produce this' });
 }
 window.addEventListener('resize', draw);
@@ -290,23 +290,35 @@ function renderMetrics() {
     ['Rise time (90 %)', m => fmt(m.rise_s, 1) + ' s'],
     ['Min thrust command', m => (m.cmd_min_N / 1000).toFixed(2) + ' kN'],
     ['Max thrust command', m => (m.cmd_max_N / 1000).toFixed(2) + ' kN'],
-    ['Commands outside [0, 40] kN', m => String(m.cmd_out_of_range)],
+    [`Commands outside [0, ${INFO.t_max / 1000}] kN`, m => String(m.cmd_out_of_range)],
     ['Final error', m => (m.final_err_kt >= 0 ? '+' : '') + m.final_err_kt.toFixed(3) + ' kt']];
   $('#metrics tbody').innerHTML = rows.map(([n, f]) => `<tr><td>${n}</td><td class="b">${b ? f(b) : '…'}</td><td class="a">${a ? f(a) : '…'}</td></tr>`).join('');
 }
-$('#run').onclick = () => {
-  if (es) es.close();
-  data = { before: [], after: [] }; for (const k in metricsDone) delete metricsDone[k];
+function resetRun() {
+  if (es) { es.close(); es = null; }
+  data = { before: [], after: [] }; runScenario = null; for (const k in metricsDone) delete metricsDone[k];
   ['b', 'a'].forEach(k => ['tas', 'u', 'bad'].forEach(f => $(`#lv-${k}-${f}`).textContent = '-'));
-  $('#console').innerHTML = ''; renderMetrics(); draw();
-  $('#run').disabled = true; $('#run').textContent = 'Running…';
-  es = new EventSource(`/api/run?target=${target}&scenario=${$('#scenario').value}&speed=${speed}`);
+  $('#console').innerHTML = ''; status.before = status.after = '';
+  $('#status').textContent = 'Pick a scenario and press Run. Both builds run at the same time against identical plants.';
+  $('#metrics tbody').innerHTML = '<tr><td colspan="3" style="text-align:left;color:var(--muted)">Run a scenario to measure.</td></tr>';
+  setRunning(false); draw();
+}
+function setRunning(on) {
+  $('#run').disabled = on; $('#run').textContent = on ? 'Running…' : 'Run before + after';
+  $('#scenario').disabled = on;
+  document.querySelectorAll('#target button').forEach(b => b.disabled = on || (b.dataset.v === 'renode' && !(INFO && INFO.env.renode.length)));
+}
+$('#scenario').onchange = resetRun;
+$('#run').onclick = () => {
+  resetRun();
+  runScenario = $('#scenario').value; renderMetrics(); setRunning(true);
+  es = new EventSource(`/api/run?target=${target}&scenario=${runScenario}&speed=${speed}`);
   es.addEventListener('sample', e => { const r = JSON.parse(e.data); data[r.build].push(r); status[r.build] = `t = ${r.t.toFixed(1)} s`; live(r.build); setStatus(); draw(); });
   es.addEventListener('status', e => { const r = JSON.parse(e.data); status[r.build] = r.msg; setStatus(); });
   es.addEventListener('log', e => { const r = JSON.parse(e.data); consoleLine(r.build, r.line); });
   es.addEventListener('done', e => { const r = JSON.parse(e.data); metricsDone[r.build] = r.metrics; status[r.build] = `done, ${r.samples} UART exchanges`; setStatus(); renderMetrics(); consoleLine(r.build, `run complete: ${r.samples} frames exchanged`); });
-  es.addEventListener('error', e => { if (e.data) { const r = JSON.parse(e.data); status[r.build] = 'ERROR ' + r.msg; setStatus(); consoleLine(r.build, 'ERROR ' + r.msg); } });
-  es.addEventListener('end', () => { es.close(); es = null; $('#run').disabled = false; $('#run').textContent = 'Run before + after'; });
+  es.addEventListener('error', e => { if (e.data) { const r = JSON.parse(e.data); status[r.build] = 'ERROR ' + r.msg; setStatus(); consoleLine(r.build, 'ERROR ' + r.msg); } else if (es && es.readyState !== 1) { es.close(); es = null; setRunning(false); $('#status').textContent = 'run request failed'; } });
+  es.addEventListener('end', () => { es.close(); es = null; setRunning(false); });
 };
 
 // ---- tests -------------------------------------------------------------------
@@ -321,15 +333,15 @@ $('#unit-run').onclick = async () => {
 document.querySelectorAll('.tests .card[data-build]').forEach(card => {
   const btn = card.querySelector('.chk');
   btn.onclick = async () => {
-    const build = card.dataset.build;
+    const build = card.dataset.build, tgt = target;
     btn.disabled = true;
-    card.querySelector('.summary').textContent = target === 'renode' ? 'booting firmware on Renode, running scenarios …' : 'running scenarios against host build …';
+    card.querySelector('.summary').textContent = tgt === 'renode' ? 'booting firmware on Renode, running scenarios …' : 'running scenarios against host build …';
     card.querySelector('tbody').innerHTML = '';
-    const r = await (await fetch(`/api/check?build=${build}&target=${target}`)).json();
+    const r = await (await fetch(`/api/check?build=${build}&target=${tgt}`)).json();
     btn.disabled = false;
     if (r.error) { card.querySelector('.summary').textContent = 'error: ' + r.error; return; }
     const fails = r.results.filter(x => !x.ok).length;
-    card.querySelector('.summary').innerHTML = `<span class="pf ${fails ? 'FAIL' : 'PASS'}">${fails ? 'FAIL' : 'PASS'}</span> ${r.results.length - fails} of ${r.results.length} requirements met <span style="font-weight:400;color:var(--muted)">(${target === 'renode' ? 'firmware ELF on Renode' : 'host build'})</span>`;
+    card.querySelector('.summary').innerHTML = `<span class="pf ${fails ? 'FAIL' : 'PASS'}">${fails ? 'FAIL' : 'PASS'}</span> ${r.results.length - fails} of ${r.results.length} requirements met <span style="font-weight:400;color:var(--muted)">(${tgt === 'renode' ? 'firmware ELF on Renode' : 'host build'})</span>`;
     card.querySelector('tbody').innerHTML = r.results.map(x =>
       `<tr><td><b>${x.id}</b> ${esc(x.desc)}</td><td>${x.value === null ? 'never' : (+x.value).toFixed(2)}</td><td><span class="pf ${x.ok ? 'PASS' : 'FAIL'}">${x.ok ? 'PASS' : 'FAIL'}</span></td></tr>`).join('');
   };

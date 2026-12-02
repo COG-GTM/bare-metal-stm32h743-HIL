@@ -72,7 +72,7 @@ def keep_renode_line(line):
 def run_one(build, target, scenario, speed, out, stop):
     b = BUILDS[build]
     dt = 0.1
-    pace = dt / speed if speed > 0 else 0
+    pace = dt / speed if speed >= 1 else 0
     last = [time.time()]
 
     def on_sample(r):
@@ -86,6 +86,9 @@ def run_one(build, target, scenario, speed, out, stop):
             last[0] = max(nxt, time.time() - pace)
 
     try:
+        exe = b["elf"] if target == "renode" else b["node"]
+        if not os.path.exists(exe):
+            raise FileNotFoundError(f"{os.path.relpath(exe, ROOT)} not built (make all host baseline)")
         if target == "renode":
             out.put(("status", dict(build=build, msg=f"booting {os.path.relpath(b['elf'], ROOT)} on Renode STM32H743")))
             n_warn = [0]
@@ -134,12 +137,13 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
         elif u.path == "/api/info":
-            self._json(dict(builds=BUILDS, env=env_info(), t_max=scenarios.T_MAX,
+            pub = {k: {f: v for f, v in b.items() if f not in ("root", "elf", "node")} for k, b in BUILDS.items()}
+            self._json(dict(builds=pub, env=env_info(), t_max=scenarios.T_MAX,
                             scenarios={k: dict(title=v["title"], firmware=v["firmware"], duration=v["duration"],
                                                event_time=v["event_time"], gust=bool(v["gust_kt"]))
                                        for k, v in scenarios.SCENARIOS.items()}))
         elif u.path == "/api/run":
-            self.stream_run(q.get("target", "host"), q.get("scenario", "gust"), float(q.get("speed", 8)))
+            self.stream_run(q.get("target", "host"), q.get("scenario", "gust"), min(max(float(q.get("speed", 8)), 0.0), 100.0))
         elif u.path == "/api/check":
             b = BUILDS[q.get("build", "after")]
             cmd = [sys.executable, os.path.join(HOST_DIR, "hil_check.py"), "--json"]
@@ -195,6 +199,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--port", type=int, default=8080)
+    p.add_argument("--bind", default="127.0.0.1", help="listen address (default: localhost only)")
     p.add_argument("--baseline", default="build/baseline", help="checkout of the baseline revision (make baseline)")
     a = p.parse_args()
     BUILDS["before"] = describe_build("before", os.path.abspath(os.path.join(ROOT, a.baseline)))
@@ -202,7 +207,7 @@ def main():
     for b in BUILDS.values():
         print(f"{b['name']:>6}: {b['rev']} {b['subject'][:60]}  elf={b['have_elf']} node={b['have_node']}")
     print(f"dashboard on http://localhost:{a.port}")
-    ThreadingHTTPServer(("0.0.0.0", a.port), Handler).serve_forever()
+    ThreadingHTTPServer((a.bind, a.port), Handler).serve_forever()
 
 
 if __name__ == "__main__":

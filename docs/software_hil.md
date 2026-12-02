@@ -140,7 +140,7 @@ bit-for-bit unchanged; the speed-up step only touches the 10 kN cap for 0.5 s.
 make all host test          # firmware ELF, host build, unit tests (incl. saturation/anti-windup)
 make hil-check              # closed-loop requirements against host/pid_node
 make renode-check           # same requirements against main.elf on Renode (both gust scenarios)
-make baseline               # build origin/main into build/baseline for comparison
+make baseline               # build c55587e (pre-change main) into build/baseline
 python3 host/hil_check.py --controller build/baseline/host/pid_node   # baseline: 8 of 10 FAIL
 python3 host/compare.py --scenario gust --renode                      # before/after plot
 make dashboard              # live before/after telemetry on http://localhost:8080

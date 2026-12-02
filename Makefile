@@ -141,7 +141,8 @@ renode-check: $(TARGET).elf
 	python3 host/hil_check.py --elf $(TARGET).elf
 
 # Baseline build (firmware ELF + host node) of another revision, for before/after.
-BASELINE ?= origin/main
+# main before the anti-windup change
+BASELINE ?= c55587e
 BASELINE_DIR = build/baseline
 .PHONY: baseline
 baseline:

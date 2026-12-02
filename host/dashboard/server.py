@@ -11,6 +11,7 @@ spawns the real host binary or boots the real firmware ELF on Renode.
 import argparse
 import hashlib
 import json
+import math
 import os
 import queue
 import subprocess
@@ -113,12 +114,27 @@ def run_one(build, target, scenario, speed, out, stop):
         out.put(("error", dict(build=build, msg=str(e))))
 
 
+def _finite(o):
+    """Non-finite floats (a controller returning NaN) become null so the JSON stays valid."""
+    if isinstance(o, float):
+        return o if math.isfinite(o) else None
+    if isinstance(o, dict):
+        return {k: _finite(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_finite(v) for v in o]
+    return o
+
+
+def dumps(o):
+    return json.dumps(_finite(o), allow_nan=False)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
     def _json(self, obj, code=200):
-        body = json.dumps(obj).encode()
+        body = dumps(obj).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -185,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
                     continue
                 if kind in ("done", "error"):
                     finished += 1
-                self.wfile.write(f"event: {kind}\ndata: {json.dumps(data)}\n\n".encode())
+                self.wfile.write(f"event: {kind}\ndata: {dumps(data)}\n\n".encode())
                 if kind != "sample" or out.empty():
                     self.wfile.flush()
             self.wfile.write(b"event: end\ndata: {}\n\n")

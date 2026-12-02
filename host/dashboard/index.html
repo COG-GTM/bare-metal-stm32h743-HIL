@@ -61,7 +61,7 @@
   .req td { font-size: 12.5px; }
   .pf { font-weight: 700; font-size: 11px; letter-spacing: 0.05em; padding: 1px 6px; color: #fff; }
   .pf.PASS { background: var(--pass); } .pf.FAIL { background: var(--fail); }
-  .console { font: 11.5px/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; background: #15181c; color: #d5d9de; padding: 8px 10px; height: 150px; overflow: auto; white-space: pre; }
+  .console { font: 11.5px/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; background: #15181c; color: #d5d9de; padding: 8px 10px; height: 150px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
   .console .before { color: #e0a081; } .console .after { color: #8fb7e6; }
   .tests { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
   .tests .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -297,7 +297,7 @@ function renderMetrics() {
 function resetRun() {
   if (es) { es.close(); es = null; }
   data = { before: [], after: [] }; runScenario = null; for (const k in metricsDone) delete metricsDone[k];
-  ['b', 'a'].forEach(k => ['tas', 'u', 'bad'].forEach(f => $(`#lv-${k}-${f}`).textContent = '-'));
+  ['b', 'a'].forEach(k => ['tas', 'u', 'bad'].forEach(f => { const el = $(`#lv-${k}-${f}`); el.textContent = '-'; el.classList.remove('bad'); }));
   $('#console').innerHTML = ''; status.before = status.after = '';
   $('#status').textContent = 'Pick a scenario and press Run. Both builds run at the same time against identical plants.';
   $('#metrics tbody').innerHTML = '<tr><td colspan="3" style="text-align:left;color:var(--muted)">Run a scenario to measure.</td></tr>';

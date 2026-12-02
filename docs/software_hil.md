@@ -148,7 +148,7 @@ make dashboard              # live before/after telemetry on http://localhost:80
 The dashboard (`host/dashboard/`) runs both builds at once against identical
 plants and streams every UART exchange to the browser; with "Firmware ELF on
 Renode" it boots both ELFs on two Renode instances. It also runs the unit tests
-and the closed-loop acceptance checks for either build.
+(current checkout) and the closed-loop acceptance checks (either build).
 
 What is real vs. simulated: `src/pid.c`, the firmware loop and the UART framing
 are the real code (host gcc build, or the cross-compiled ELF executing on

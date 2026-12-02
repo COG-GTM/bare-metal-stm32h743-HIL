@@ -8,3 +8,5 @@ host/hil_test
 host/results.csv
 host/results.png
 __pycache__/
+build/
+host/results*

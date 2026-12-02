@@ -59,12 +59,12 @@ python3 host/plant.py --ref-kt 120 --step-kt 150 --step-time 60 --duration 120
 ![software HIL step response](software_hil_step_120_150kt.png)
 
 ```
-step 120.0 -> 150.0 kt: rise(90%)=9.2 s  overshoot=11.4%  settle(2%)=51.4 s  final err=-0.27 kt
+event 120.0 -> 150.0 kt @ t=60s: rise(90%)=9.4s  overshoot=10.7% (3.21 kt)  settle(2%)=51.1s  final err=-0.260 kt  thrust cmd [43, 10000] N, 0 samples outside actuator range
 ```
 
 The controller starts cold (zero integral state, zero thrust) at 120 kt, so the
 first 40 s show the integrator winding up to trim thrust (~2.7 kN) against
-drag. The 30 kt step then produces a 10.4 kN thrust spike, ~11 % overshoot and
+drag. The 30 kt step then drives the command to the 10 kN actuator limit, ~11 % overshoot and
 a slow tail as the integrator re-trims — a useful, honest picture of the gains
 before anything is flashed.
 

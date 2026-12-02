@@ -93,6 +93,8 @@ all: $(TARGET).bin
 %.o: %.cpp
 	$(CPP) -c $(CPPFLAGS) $(INCLUDE) $< -o $@
 
+src/main.o src/pid.o: include/pid.h include/ctrl_config.h include/hil_protocol.h
+
 $(TARGET).elf: $(OBJS)
 	$(CPP) $^ $(LFLAGS) -o $@
 
@@ -143,8 +145,9 @@ BASELINE ?= origin/main
 BASELINE_DIR = build/baseline
 .PHONY: baseline
 baseline:
-	rm -rf $(BASELINE_DIR) && git worktree prune
-	git worktree add --detach $(BASELINE_DIR) $(BASELINE)
+	git worktree prune
+	if [ -d $(BASELINE_DIR) ]; then git -C $(BASELINE_DIR) checkout --detach $(BASELINE); \
+	else git worktree add --detach $(BASELINE_DIR) $(BASELINE); fi
 	$(MAKE) -C $(BASELINE_DIR) all host
 
 # Live before/after telemetry dashboard (needs `make all host baseline`).

@@ -22,10 +22,20 @@ def find_renode():
     return None
 
 
+_handed_out = set()
+_port_lock = threading.Lock()
+
+
 def free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    """A free local port not already handed to another RenodeTarget in this process."""
+    with _port_lock:
+        while True:
+            with socket.socket() as s:
+                s.bind(("127.0.0.1", 0))
+                port = s.getsockname()[1]
+            if port not in _handed_out:
+                _handed_out.add(port)
+                return port
 
 
 class RenodeTarget:

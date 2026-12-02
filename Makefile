@@ -148,7 +148,7 @@ baseline:
 	git worktree prune
 	if [ -d $(BASELINE_DIR) ]; then rev=$$(git rev-parse --verify $(BASELINE)^{commit}) || exit 1; git -C $(BASELINE_DIR) checkout --detach $$rev; \
 	else git worktree add --detach $(BASELINE_DIR) $(BASELINE); fi
-	$(MAKE) -C $(BASELINE_DIR) all host
+	$(MAKE) -C $(BASELINE_DIR) -B all host
 
 # Live before/after telemetry dashboard (needs `make all host baseline`).
 DASHBOARD_PORT ?= 8080

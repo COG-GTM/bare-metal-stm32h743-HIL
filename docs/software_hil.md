@@ -154,5 +154,5 @@ Renode" it boots both ELFs on two Renode instances. It also runs the unit tests
 What is real vs. simulated: `src/pid.c`, the firmware loop and the UART framing
 are the real code (host gcc build, or the cross-compiled ELF executing on
 Renode's emulated Cortex-M7 / STM32H743 peripherals, not silicon). The aircraft
-is `host/plant.py`, a Python port of the Simulink point-mass model; the gust is
-modelled as an instantaneous +25 kt airspeed disturbance.
+is `host/plant.py`, a Python port of the Simulink point-mass model; the gusts are
+modelled as instantaneous +25 kt / -25 kt airspeed disturbances.

@@ -250,7 +250,7 @@ function drawNow() {
   const sp = (data.after.length ? data.after : data.before).map(r => [r.t, r.sp]);
   const tasR = all.length ? range(all.map(r => r.tas).concat(sp.map(p => p[1])), 20, 0.08) : [110, 190];
   const uR = all.length ? range(all.map(r => r.u / 1000).concat([0]), 10, 0.1) : [-6, 12];
-  const ev = s ? s.event_time : undefined, evl = s ? (s.gust ? 'gust +25 kt' : 'setpoint step') : '';
+  const ev = s ? s.event_time : undefined, evl = s ? (s.gust ? `gust ${s.gust > 0 ? '+' : ''}${s.gust} kt` : 'setpoint step') : '';
   plot($('#c-tas'), [
     { pts: sp, color: '#1a1d21', width: 1.25, dash: [5, 4] },
     { pts: data.before.map(r => [r.t, r.tas]), color: COL.before },

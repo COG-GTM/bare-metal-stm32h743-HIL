@@ -21,6 +21,10 @@ SCENARIOS = {
         title="Gust: +25 kt airspeed disturbance while holding 155.5 kt",
         ref_kt=FIRMWARE_SP_KT, step_kt=FIRMWARE_SP_KT, step_time=0.0, init_kt=FIRMWARE_SP_KT,
         duration=150.0, gust_kt=25.0, gust_time=60.0, event_time=60.0, firmware=True),
+    "gust_down": dict(
+        title="Gust: -25 kt airspeed loss while holding 155.5 kt (thrust ceiling)",
+        ref_kt=FIRMWARE_SP_KT, step_kt=FIRMWARE_SP_KT, step_time=0.0, init_kt=FIRMWARE_SP_KT,
+        duration=150.0, gust_kt=-25.0, gust_time=60.0, event_time=60.0, firmware=True),
     "speedup": dict(
         title="Commanded speed-up 120 -> 150 kt (regression guard)",
         ref_kt=120.0, step_kt=150.0, step_time=60.0, init_kt=120.0, duration=150.0,

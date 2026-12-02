@@ -156,7 +156,7 @@ class Handler(BaseHTTPRequestHandler):
             pub = {k: {f: v for f, v in b.items() if f not in ("root", "elf", "node")} for k, b in BUILDS.items()}
             self._json(dict(builds=pub, env=env_info(), t_max=scenarios.T_MAX,
                             scenarios={k: dict(title=v["title"], firmware=v["firmware"], duration=v["duration"],
-                                               event_time=v["event_time"], gust=bool(v["gust_kt"]))
+                                               event_time=v["event_time"], gust=v["gust_kt"])
                                        for k, v in scenarios.SCENARIOS.items()}))
         elif u.path == "/api/run":
             self.stream_run(q.get("target", "host"), q.get("scenario", "gust"), min(max(float(q.get("speed", 8)), 0.0), 100.0))

@@ -5,7 +5,7 @@ firmware ELF, so it can be run on the baseline to show what the change fixes.
 
   python3 host/hil_check.py                         # host/pid_node, all scenarios
   python3 host/hil_check.py --controller build/baseline/host/pid_node
-  python3 host/hil_check.py --elf main.elf          # firmware under Renode (gust scenario)
+  python3 host/hil_check.py --elf main.elf          # firmware under Renode (gust scenarios)
 """
 import argparse
 import json
@@ -24,6 +24,7 @@ REQUIREMENTS = [
     ("REQ-ACT-1", "gust", f"thrust command within actuator range [0, {scenarios.T_MAX / 1e3:g}] kN", "cmd_out_of_range", 0, "<="),
     ("REQ-GST-1", "gust", "gust recovery overshoot <= 3 kt", "overshoot_kt", 3.0, "<="),
     ("REQ-GST-2", "gust", "gust recovery settles (2%) within 55 s", "settle_s", 55.0, "<="),
+    ("REQ-ACT-1", "gust_down", f"thrust command within actuator range [0, {scenarios.T_MAX / 1e3:g}] kN", "cmd_out_of_range", 0, "<="),
     ("REQ-ACT-1", "speedup", f"thrust command within actuator range [0, {scenarios.T_MAX / 1e3:g}] kN", "cmd_out_of_range", 0, "<="),
     ("REQ-REG-1", "speedup", "speed-up overshoot <= 12 %", "overshoot_pct", 12.0, "<="),
     ("REQ-REG-2", "speedup", "speed-up settles within 55 s", "settle_s", 55.0, "<="),

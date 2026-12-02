@@ -130,6 +130,7 @@ bit-for-bit unchanged; the speed-up step only touches the 10 kN cap for 0.5 s.
 |---|---|---|---|---|
 | slow-down 150 -> 120 kt | host build | 7.66 -> 0.95 kt | 61.2 -> 46.6 s | 169 -> 0 |
 | +25 kt gust at 155.5 kt | firmware ELF on Renode | 4.74 -> 1.98 kt | 56.2 -> 50.0 s | 72 -> 0 |
+| -25 kt gust at 155.5 kt (thrust ceiling) | firmware ELF on Renode | 3.72 -> 3.65 kt | 53.0 -> 52.9 s | 2 -> 0 |
 | speed-up 120 -> 150 kt (regression guard) | host build | 3.44 -> 3.21 kt | 51.5 -> 51.1 s | 5 -> 0 |
 
 ![slow-down, host build](anti_windup_slowdown_host.png)
@@ -138,9 +139,9 @@ bit-for-bit unchanged; the speed-up step only touches the 10 kN cap for 0.5 s.
 ```sh
 make all host test          # firmware ELF, host build, unit tests (incl. saturation/anti-windup)
 make hil-check              # closed-loop requirements against host/pid_node
-make renode-check           # same requirements against main.elf on Renode (gust scenario)
+make renode-check           # same requirements against main.elf on Renode (both gust scenarios)
 make baseline               # build origin/main into build/baseline for comparison
-python3 host/hil_check.py --controller build/baseline/host/pid_node   # baseline: 7 of 9 FAIL
+python3 host/hil_check.py --controller build/baseline/host/pid_node   # baseline: 8 of 10 FAIL
 python3 host/compare.py --scenario gust --renode                      # before/after plot
 make dashboard              # live before/after telemetry on http://localhost:8080
 ```

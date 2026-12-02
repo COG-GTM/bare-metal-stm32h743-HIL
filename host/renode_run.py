@@ -38,6 +38,11 @@ def free_port():
                 return port
 
 
+def release_port(port):
+    with _port_lock:
+        _handed_out.discard(port)
+
+
 class RenodeTarget:
     """Context manager: Renode running `elf`, UART5 on 127.0.0.1:<port>.
     Log lines are kept in .log and passed to on_log(line) if given."""
@@ -96,3 +101,4 @@ class RenodeTarget:
                 self.proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
+        release_port(self.port)

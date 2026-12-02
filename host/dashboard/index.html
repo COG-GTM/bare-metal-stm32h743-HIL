@@ -324,7 +324,9 @@ $('#run').onclick = () => {
 // ---- tests -------------------------------------------------------------------
 $('#unit-run').onclick = async () => {
   $('#unit-run').disabled = true; $('#unit-sum').textContent = 'running ./host/pid_test …';
-  const r = await (await fetch('/api/unit')).json();
+  let r;
+  try { r = await (await fetch('/api/unit')).json(); }
+  catch (e) { $('#unit-sum').textContent = 'error: ' + e; $('#unit-run').disabled = false; return; }
   $('#unit-out').textContent = r.stdout;
   const n = (r.stdout.match(/^ok:/mg) || []).length, f = (r.stdout.match(/^FAIL/mg) || []).length;
   $('#unit-sum').innerHTML = `<span class="pf ${r.exit ? 'FAIL' : 'PASS'}">${r.exit ? 'FAIL' : 'PASS'}</span> ${n} passed, ${f} failed`;
@@ -337,13 +339,15 @@ document.querySelectorAll('.tests .card[data-build]').forEach(card => {
     btn.disabled = true;
     card.querySelector('.summary').textContent = tgt === 'renode' ? 'booting firmware on Renode, running scenarios …' : 'running scenarios against host build …';
     card.querySelector('tbody').innerHTML = '';
-    const r = await (await fetch(`/api/check?build=${build}&target=${tgt}`)).json();
+    let r;
+    try { r = await (await fetch(`/api/check?build=${build}&target=${tgt}`)).json(); }
+    catch (e) { r = { error: String(e) }; }
     btn.disabled = false;
     if (r.error) { card.querySelector('.summary').textContent = 'error: ' + r.error; return; }
     const fails = r.results.filter(x => !x.ok).length;
     card.querySelector('.summary').innerHTML = `<span class="pf ${fails ? 'FAIL' : 'PASS'}">${fails ? 'FAIL' : 'PASS'}</span> ${r.results.length - fails} of ${r.results.length} requirements met <span style="font-weight:400;color:var(--muted)">(${tgt === 'renode' ? 'firmware ELF on Renode' : 'host build'})</span>`;
     card.querySelector('tbody').innerHTML = r.results.map(x =>
-      `<tr><td><b>${x.id}</b> ${esc(x.desc)}</td><td>${x.value === null ? 'never' : (+x.value).toFixed(2)}</td><td><span class="pf ${x.ok ? 'PASS' : 'FAIL'}">${x.ok ? 'PASS' : 'FAIL'}</span></td></tr>`).join('');
+      `<tr><td><b>${x.id}</b> ${esc(x.scenario)}: ${esc(x.desc)}</td><td>${x.value === null ? 'never' : (+x.value).toFixed(2)}</td><td><span class="pf ${x.ok ? 'PASS' : 'FAIL'}">${x.ok ? 'PASS' : 'FAIL'}</span></td></tr>`).join('');
   };
 });
 init();

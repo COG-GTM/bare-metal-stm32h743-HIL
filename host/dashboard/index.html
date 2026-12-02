@@ -237,6 +237,7 @@ function plot(canvas, series, opt) {
   ctx.strokeStyle = '#1a1d21'; ctx.strokeRect(L + .5, T + .5, pw, ph);
 }
 function range(vals, minSpan, pad) {
+  vals = vals.filter(Number.isFinite); if (!vals.length) vals = [0];
   let lo = Math.min(...vals), hi = Math.max(...vals);
   if (hi - lo < minSpan) { const m = (hi + lo) / 2; lo = m - minSpan / 2; hi = m + minSpan / 2; }
   const p = (hi - lo) * pad; return [lo - p, hi + p];
@@ -314,7 +315,7 @@ $('#run').onclick = () => {
   resetRun();
   runScenario = $('#scenario').value; renderMetrics(); setRunning(true);
   es = new EventSource(`/api/run?target=${target}&scenario=${runScenario}&speed=${speed}`);
-  es.addEventListener('sample', e => { const r = JSON.parse(e.data); data[r.build].push(r); status[r.build] = `t = ${fmt(r.t)} s`; live(r.build); setStatus(); draw(); });
+  es.addEventListener('sample', e => { const r = JSON.parse(e.data); for (const f of ['tas', 'u']) if (r[f] === null) r[f] = NaN; data[r.build].push(r); status[r.build] = `t = ${fmt(r.t)} s`; live(r.build); setStatus(); draw(); });
   es.addEventListener('status', e => { const r = JSON.parse(e.data); status[r.build] = r.msg; setStatus(); });
   es.addEventListener('log', e => { const r = JSON.parse(e.data); consoleLine(r.build, r.line); });
   es.addEventListener('done', e => { const r = JSON.parse(e.data); metricsDone[r.build] = r.metrics; status[r.build] = `done, ${r.samples} UART exchanges`; setStatus(); renderMetrics(); consoleLine(r.build, `run complete: ${r.samples} frames exchanged`); });

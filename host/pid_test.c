@@ -58,6 +58,13 @@ int main(void)
   for (int i = 0; i < 50; i++) pid_step(&pid, -10.0f, 0.0f);
   CHECK(NEAR(pid.sum_err, -50.0f, 1e-3f), "reference: unlimited PID winds integral to -50");
 
+  /* Saturated high with error still pushing up: integral held */
+  pid_init(&pid, 0.0f, 1.0f, 0.0f, 0.1f, 0.0f);
+  pid_set_limits(&pid, 0.0f, 1.0f);
+  pid.sum_err = 5.0f;
+  float u_hi = pid_step(&pid, 1.0f, 0.0f);
+  CHECK(NEAR(u_hi, 1.0f, 1e-6f) && NEAR(pid.sum_err, 5.0f, 1e-6f), "saturated high, err>0: integral held (5)");
+
   /* Integral still integrates when the error pulls the output out of saturation */
   pid_init(&pid, 0.0f, 1.0f, 0.0f, 0.1f, 0.0f);
   pid_set_limits(&pid, 0.0f, 1.0f);
@@ -73,7 +80,7 @@ int main(void)
 
   /* Recovery from saturation is immediate: no wound-up integral to burn off */
   pid_init(&pid, 500.0f, 30.0f, 0.0f, 0.1f, 0.0f);
-  pid_set_limits(&pid, 0.0f, 40000.0f);
+  pid_set_limits(&pid, 0.0f, 10000.0f);
   pid.sum_err = 100.0f;                                         /* trimmed: I = 3000 N */
   for (int i = 0; i < 100; i++) pid_step(&pid, 0.0f, 15.0f);    /* 10 s overspeed, cmd clamped at 0 */
   CHECK(NEAR(pid.sum_err, 100.0f, 1e-3f), "10 s overspeed: trim integral preserved");

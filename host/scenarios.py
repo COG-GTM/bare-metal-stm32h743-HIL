@@ -22,12 +22,12 @@ SCENARIOS = {
         ref_kt=FIRMWARE_SP_KT, step_kt=FIRMWARE_SP_KT, step_time=0.0, init_kt=FIRMWARE_SP_KT,
         duration=150.0, gust_kt=25.0, gust_time=60.0, event_time=60.0, firmware=True),
     "speedup": dict(
-        title="Commanded speed-up 120 -> 150 kt (unsaturated, regression guard)",
+        title="Commanded speed-up 120 -> 150 kt (regression guard)",
         ref_kt=120.0, step_kt=150.0, step_time=60.0, init_kt=120.0, duration=150.0,
         gust_kt=0.0, gust_time=0.0, event_time=60.0, firmware=False),
 }
 
-T_MAX = 40e3
+T_MAX = 10e3  # N, Saturation block in Simulink/uart.slx
 
 
 def plant_args(name, controller=None, tcp=None, realtime_scale=0.0):

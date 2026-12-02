@@ -120,16 +120,17 @@ the wound-down integrator has to be burned off, so the aircraft sinks well
 below the setpoint.
 
 `pid_set_limits()` now gives the law its actuator range (`include/ctrl_config.h`:
-0 to 40 kN, shared by firmware and host build), the output is clamped, and the
-integral is only committed when it does not drive a saturated output further
+0 to 10 kN, the same range as the Saturation block in `Simulink/uart.slx` and
+`host/plant.py`, shared by firmware and host build), the output is clamped, and
+the integral is only committed when it does not drive a saturated output further
 into saturation (conditional integration). Inside the limits the law is
-bit-for-bit unchanged, so the unsaturated speed-up step is identical.
+bit-for-bit unchanged; the speed-up step only touches the 10 kN cap for 0.5 s.
 
-| Scenario (`host/scenarios.py`) | Run on | Overshoot before -> after | Settle (2%) before -> after | Cmds outside [0, 40] kN |
+| Scenario (`host/scenarios.py`) | Run on | Overshoot before -> after | Settle (2%) before -> after | Cmds outside [0, 10] kN |
 |---|---|---|---|---|
 | slow-down 150 -> 120 kt | host build | 7.66 -> 0.95 kt | 61.2 -> 46.6 s | 169 -> 0 |
 | +25 kt gust at 155.5 kt | firmware ELF on Renode | 4.74 -> 1.98 kt | 56.2 -> 50.0 s | 72 -> 0 |
-| speed-up 120 -> 150 kt (unsaturated) | host build | 3.43 -> 3.43 kt | 51.4 -> 51.4 s | 0 -> 0 |
+| speed-up 120 -> 150 kt (regression guard) | host build | 3.44 -> 3.21 kt | 51.5 -> 51.1 s | 5 -> 0 |
 
 ![slow-down, host build](anti_windup_slowdown_host.png)
 ![gust, firmware on Renode](anti_windup_gust_renode.png)
@@ -139,7 +140,7 @@ make all host test          # firmware ELF, host build, unit tests (incl. satura
 make hil-check              # closed-loop requirements against host/pid_node
 make renode-check           # same requirements against main.elf on Renode (gust scenario)
 make baseline               # build origin/main into build/baseline for comparison
-python3 host/hil_check.py --controller build/baseline/host/pid_node   # baseline: 5 of 7 FAIL
+python3 host/hil_check.py --controller build/baseline/host/pid_node   # baseline: 7 of 9 FAIL
 python3 host/compare.py --scenario gust --renode                      # before/after plot
 make dashboard              # live before/after telemetry on http://localhost:8080
 ```

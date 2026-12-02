@@ -120,7 +120,7 @@ Once the true airspeed of the aircraft is received and stored in a variable, a P
 
 $$ u_k = k_p (v_k^* - v_k) + k_i \sum_{i=0}^k (v_i^* - v_i) d + k_d (v_{k-1} - v_{k})/d $$
 
-where $v_k$, $v_k^*$ are the TAS and reference TAS at step $k$, $k_p$, $k_i$, $k_d$ are PID gains, and $d$ is the time step. 
+where $v_k$, $v_k^*$ are the TAS and reference TAS at step $k$, $k_p$, $k_i$, $k_d$ are PID gains, and $d$ is the time step. The command is clamped to the engine range $[0, 10]$ kN (`include/ctrl_config.h`, same as the Simulink Saturation block), and the error sum is not updated on a step where the clamped output is saturated and the error pushes further into saturation (anti-windup).
 
 When sending data back to Simulink, note that a header (`'A'`) and a terminator (`'\0'`) character should be prepended and appended to the data sent in order to improve the robustness of the data exchange, allowing Simulink to synchronise with the data sent by the microcontroller. 
 

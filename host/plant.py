@@ -17,6 +17,7 @@ Plant (from Simulink/param_init.m, level flight, lift = weight):
 import argparse
 import csv
 import os
+import select
 import pty
 import struct
 import subprocess
@@ -65,9 +66,11 @@ def plant_step(v, thrust, dt, t_max):
 
 
 # --- UART framing -----------------------------------------------------------
-def read_exact(fd, n):
+def read_exact(fd, n, timeout=10.0):
     buf = b""
     while len(buf) < n:
+        if not select.select([fd], [], [], timeout)[0]:
+            raise TimeoutError("controller did not answer within %.0f s" % timeout)
         chunk = os.read(fd, n - len(buf))
         if not chunk:
             raise EOFError("controller closed the link")
@@ -231,7 +234,7 @@ def response_metrics(log, event_time, t_min=0.0, t_max=None):
         "final_err_kt": post[-1][4] / KT2MS,
         "cmd_min_N": min(cmds),
         "cmd_max_N": max(cmds),
-        "cmd_out_of_range": sum(1 for u in cmds if u < lo or u > hi),
+        "cmd_out_of_range": sum(1 for u in cmds if not lo <= u <= hi),
     }
 
 
@@ -262,7 +265,8 @@ def main():
     p.add_argument("--step-kt", type=float, default=150.0, help="setpoint after step [kt]")
     p.add_argument("--step-time", type=float, default=60.0)
     p.add_argument("--init-kt", type=float, default=120.0, help="initial TAS [kt]")
-    p.add_argument("--t-max", type=float, default=40e3, help="max thrust [N]")
+    p.add_argument("--t-max", type=float, default=10e3,
+                   help="max thrust [N] (Saturation block in Simulink/uart.slx)")
     p.add_argument("--gust-kt", type=float, default=0.0,
                    help="airspeed disturbance applied once at --gust-time [kt] (e.g. 25 for a gust)")
     p.add_argument("--gust-time", type=float, default=60.0)

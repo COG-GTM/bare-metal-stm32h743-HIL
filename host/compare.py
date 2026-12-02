@@ -31,6 +31,9 @@ def main():
     p.add_argument("--renode", action="store_true", help="run main.elf of each build under Renode")
     p.add_argument("--out", default=None)
     a = p.parse_args()
+    if a.renode and not scenarios.SCENARIOS[a.scenario]["firmware"]:
+        p.error("the firmware setpoint is compiled in; --renode only supports: "
+                + ", ".join(k for k, v in scenarios.SCENARIOS.items() if v["firmware"]))
     sc = scenarios.SCENARIOS[a.scenario]
     logs = {k: run(r, a.scenario, a.renode) for k, r in (("before", a.before), ("after", a.after))}
     mets = {k: scenarios.metrics(a.scenario, v) for k, v in logs.items()}
@@ -44,8 +47,9 @@ def main():
     ax[0].plot(t_sp, [r[2] / plant.KT2MS for r in logs["after"]], "k--", lw=1, label="setpoint")
     for k, log in logs.items():
         m = mets[k]
-        lbl = (f"{k}: overshoot {m['overshoot_kt']:.2f} kt, settle {m['settle_s']:.1f} s, "
-               f"{m['cmd_out_of_range']} cmds outside [0, 40] kN")
+        settle = f"{m['settle_s']:.1f} s" if m["settle_s"] is not None else "never"
+        lbl = (f"{k}: overshoot {m['overshoot_kt']:.2f} kt, settle {settle}, "
+               f"{m['cmd_out_of_range']} cmds outside [0, {scenarios.T_MAX / 1e3:g}] kN")
         ax[0].plot([r[0] for r in log], [r[1] / plant.KT2MS for r in log], color=col[k], lw=1.8, label=lbl)
         ax[1].plot([r[0] for r in log], [r[3] / 1000 for r in log], color=col[k], lw=1.8, label=k)
     lo = min(r[3] for log in logs.values() for r in log) / 1000

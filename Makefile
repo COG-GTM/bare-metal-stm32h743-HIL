@@ -93,6 +93,8 @@ all: $(TARGET).bin
 %.o: %.cpp
 	$(CPP) -c $(CPPFLAGS) $(INCLUDE) $< -o $@
 
+src/main.o src/pid.o: include/pid.h include/ctrl_config.h include/hil_protocol.h
+
 $(TARGET).elf: $(OBJS)
 	$(CPP) $^ $(LFLAGS) -o $@
 
@@ -112,7 +114,7 @@ HOST_TESTS = host/pid_test host/hil_test
 .PHONY: host
 host: $(HOST_BIN) $(HOST_TESTS)
 
-$(HOST_BIN): host/pid_node.c host/hil_io.c host/hil_io.h src/pid.c include/pid.h include/hil_protocol.h
+$(HOST_BIN): host/pid_node.c host/hil_io.c host/hil_io.h src/pid.c include/pid.h include/ctrl_config.h include/hil_protocol.h
 	$(HOST_CC) $(HOST_CFLAGS) host/pid_node.c host/hil_io.c src/pid.c -o $@
 
 host/pid_test: host/pid_test.c src/pid.c include/pid.h
@@ -129,6 +131,31 @@ test: $(HOST_TESTS)
 .PHONY: hil
 hil: $(HOST_BIN)
 	python3 host/plant.py --controller ./$(HOST_BIN) --out host/results
+
+# Closed-loop acceptance test (requirements in host/hil_check.py).
+.PHONY: hil-check renode-check
+hil-check: $(HOST_BIN)
+	python3 host/hil_check.py --controller ./$(HOST_BIN)
+
+renode-check: $(TARGET).elf
+	python3 host/hil_check.py --elf $(TARGET).elf
+
+# Baseline build (firmware ELF + host node) of another revision, for before/after.
+# main before the anti-windup change
+BASELINE ?= c55587e
+BASELINE_DIR = build/baseline
+.PHONY: baseline
+baseline:
+	git worktree prune
+	if [ -d $(BASELINE_DIR) ]; then rev=$$(git rev-parse --verify $(BASELINE)^{commit}) || exit 1; git -C $(BASELINE_DIR) checkout --detach $$rev; \
+	else git worktree add --detach $(BASELINE_DIR) $(BASELINE); fi
+	$(MAKE) -C $(BASELINE_DIR) -B all host
+
+# Live before/after telemetry dashboard (needs `make all host baseline`).
+DASHBOARD_PORT ?= 8080
+.PHONY: dashboard
+dashboard: all host
+	python3 host/dashboard/server.py --port $(DASHBOARD_PORT) --baseline $(BASELINE_DIR)
 
 .PHONY: flash 
 flash: all

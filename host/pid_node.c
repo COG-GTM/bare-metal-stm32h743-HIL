@@ -15,6 +15,7 @@
 ===============================================================================*/
 #define _DEFAULT_SOURCE
 #include "pid.h"
+#include "ctrl_config.h"
 #include "hil_protocol.h"
 #include "hil_io.h"
 
@@ -55,7 +56,8 @@ int main(int argc, char **argv)
   custom_float_t rcv;
   uint8_t frame[HIL_FRAME_BYTES];
   pid_ctrl_t pid;
-  pid_init(&pid, 500.0f, 30.0f, 10.0f, 0.1f, 66.5f);
+  pid_init(&pid, CTRL_KP, CTRL_KI, CTRL_KD, CTRL_DT, CTRL_INIT_TAS);
+  pid_set_limits(&pid, CTRL_THRUST_MIN_N, CTRL_THRUST_MAX_N);
 
   while (1)
   {

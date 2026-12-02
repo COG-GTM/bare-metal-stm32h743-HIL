@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>STM32H743 airspeed PID: before / after</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --ink: #1a1d21; --muted: #5f6670; --line: #d9dde2; --bg: #f6f7f8; --card: #ffffff;
+    --before: #b4532a; --after: #1f5fa8; --pass: #1e7a46; --fail: #b3261e; --warn: #8a6d1a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Inter", "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 24px; display: flex; align-items: baseline; gap: 24px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  main { padding: 16px 24px 32px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; max-width: 1600px; }
+  .card { background: var(--card); border: 1px solid var(--line); padding: 14px 16px; }
+  .card h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 10px; }
+  .provenance { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; padding: 0; }
+  .provenance div { padding: 10px 14px; border-right: 1px solid var(--line); }
+  .provenance div:last-child { border-right: 0; }
+  .provenance .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .provenance .v { font-size: 13px; margin-top: 2px; }
+  .tag { display: inline-block; font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; padding: 1px 6px; border: 1px solid; margin-left: 6px; vertical-align: 1px; }
+  .tag.real { color: var(--pass); border-color: var(--pass); }
+  .tag.emu { color: var(--after); border-color: var(--after); }
+  .tag.sim { color: var(--warn); border-color: var(--warn); }
+  .controls { grid-column: 1 / -1; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  .controls label { font-size: 12px; color: var(--muted); margin-right: 6px; }
+  .seg { display: inline-flex; border: 1px solid var(--ink); }
+  .seg button { border: 0; background: var(--card); padding: 6px 12px; font: inherit; cursor: pointer; color: var(--ink); }
+  .seg button + button { border-left: 1px solid var(--ink); }
+  .seg button.on { background: var(--ink); color: #fff; }
+  .seg button:disabled { color: #b0b5bb; cursor: not-allowed; }
+  select { font: inherit; padding: 5px 8px; border: 1px solid var(--ink); background: var(--card); }
+  .run { background: var(--ink); color: #fff; border: 1px solid var(--ink); padding: 7px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  .run:disabled { background: #8b9096; border-color: #8b9096; cursor: wait; }
+  .btn { background: var(--card); color: var(--ink); border: 1px solid var(--ink); padding: 5px 12px; font: inherit; cursor: pointer; }
+  .btn:disabled { color: #8b9096; border-color: #8b9096; cursor: wait; }
+  .legend { display: flex; gap: 18px; font-size: 13px; margin-left: auto; }
+  .legend i { display: inline-block; width: 22px; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: 6px; }
+  .legend .sp i { border-top: 1.5px dashed var(--ink); }
+  .charts canvas { width: 100%; display: block; }
+  .chart-title { font-size: 13px; font-weight: 600; margin: 4px 0 2px; }
+  .chart-title span { font-weight: 400; color: var(--muted); }
+  .status { font-size: 12.5px; color: var(--muted); min-height: 18px; }
+  .status b { font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 5px 4px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  td.b { color: var(--before); } td.a { color: var(--after); font-weight: 600; }
+  .live { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .live .box { border-left: 3px solid; padding: 4px 10px; }
+  .live .box.before { border-color: var(--before); } .live .box.after { border-color: var(--after); }
+  .live .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .live .num { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .live .num small { font-size: 12px; font-weight: 400; color: var(--muted); }
+  .live .bad { color: var(--fail); }
+  .req td { font-size: 12.5px; }
+  .pf { font-weight: 700; font-size: 11px; letter-spacing: 0.05em; padding: 1px 6px; color: #fff; }
+  .pf.PASS { background: var(--pass); } .pf.FAIL { background: var(--fail); }
+  .console { font: 11.5px/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; background: #15181c; color: #d5d9de; padding: 8px 10px; height: 150px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .console .before { color: #e0a081; } .console .after { color: #8fb7e6; }
+  .tests { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .tests .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .summary { font-size: 13px; font-weight: 600; }
+  pre.unit { font: 11.5px/1.45 ui-monospace, Menlo, Consolas, monospace; margin: 0; max-height: 260px; overflow: auto; }
+  footer { padding: 0 24px 24px; color: var(--muted); font-size: 12px; max-width: 1600px; }
+  .side { display: flex; flex-direction: column; gap: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Airspeed controller on STM32H743: PID anti-windup change</h1>
+  <div class="sub" id="revs">loading build info</div>
+</header>
+<main>
+  <section class="card provenance">
+    <div><div class="k">Control law</div><div class="v"><code>src/pid.c</code> compiled per build<span class="tag real">REAL CODE</span></div></div>
+    <div><div class="k">Controller target</div><div class="v" id="prov-target"></div></div>
+    <div><div class="k">Plant</div><div class="v">Python port of Simulink point-mass aircraft (<code>host/plant.py</code>)<span class="tag sim">SIMULATED</span></div></div>
+    <div><div class="k">Link</div><div class="v" id="prov-link"></div></div>
+  </section>
+
+  <section class="card controls">
+    <div><label>Target</label><span class="seg" id="target">
+      <button data-v="host" class="on">Host build (gcc)</button><button data-v="renode">Firmware ELF on Renode</button></span></div>
+    <div><label>Scenario</label><select id="scenario"></select></div>
+    <div><label>Speed</label><span class="seg" id="speed">
+      <button data-v="4">4x</button><button data-v="8" class="on">8x</button><button data-v="20">20x</button></span></div>
+    <button class="run" id="run">Run before + after</button>
+    <div class="legend">
+      <span><i style="border-color:var(--before)"></i><span id="lg-before">before</span></span>
+      <span><i style="border-color:var(--after)"></i><span id="lg-after">after</span></span>
+      <span class="sp"><i></i>setpoint</span>
+    </div>
+  </section>
+
+  <section class="card charts">
+    <div class="status" id="status">Pick a scenario and press Run. Both builds run at the same time against identical plants.</div>
+    <div class="chart-title">True airspeed <span>[kt], plant output sent to the controller each 0.1 s</span></div>
+    <canvas id="c-tas" height="290"></canvas>
+    <div class="chart-title">Thrust command <span>[kN], controller output decoded from the UART frame; shaded = outside actuator range</span></div>
+    <canvas id="c-u" height="230"></canvas>
+  </section>
+
+  <div class="side">
+    <section class="card">
+      <h2>Live</h2>
+      <div class="live">
+        <div class="box before"><div class="lbl">before: TAS</div><div class="num" id="lv-b-tas">-</div>
+          <div class="lbl">thrust cmd</div><div class="num" id="lv-b-u">-</div>
+          <div class="lbl">impossible cmds</div><div class="num" id="lv-b-bad">-</div></div>
+        <div class="box after"><div class="lbl">after: TAS</div><div class="num" id="lv-a-tas">-</div>
+          <div class="lbl">thrust cmd</div><div class="num" id="lv-a-u">-</div>
+          <div class="lbl">impossible cmds</div><div class="num" id="lv-a-bad">-</div></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Response metrics (measured)</h2>
+      <table id="metrics"><thead><tr><th>Metric</th><th>Before</th><th>After</th></tr></thead><tbody>
+        <tr><td colspan="3" style="text-align:left;color:var(--muted)">Run a scenario to measure.</td></tr></tbody></table>
+    </section>
+    <section class="card">
+      <h2>Target console</h2>
+      <div class="console" id="console"></div>
+    </section>
+  </div>
+
+  <section class="tests">
+    <div class="card">
+      <div class="head"><h2 style="margin:0">Unit tests: <code>host/pid_test</code> (after)</h2><button class="btn" id="unit-run">Run</button></div>
+      <div class="summary" id="unit-sum"></div>
+      <pre class="unit" id="unit-out"></pre>
+    </div>
+    <div class="card" data-build="before">
+      <div class="head"><h2 style="margin:0">Closed-loop acceptance: before</h2><button class="btn chk">Run</button></div>
+      <div class="summary"></div><table class="req"><tbody></tbody></table>
+    </div>
+    <div class="card" data-build="after">
+      <div class="head"><h2 style="margin:0">Closed-loop acceptance: after</h2><button class="btn chk">Run</button></div>
+      <div class="summary"></div><table class="req"><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+<footer id="footer">Every curve is streamed live from a real closed loop: the controller binaries and firmware ELFs are built from the two git revisions shown above. The aircraft is a simulation and the MCU under Renode is an emulation, not silicon.</footer>
+
+<script>
+const $ = s => document.querySelector(s);
+const COL = { before: getComputedStyle(document.documentElement).getPropertyValue('--before').trim(),
+              after: getComputedStyle(document.documentElement).getPropertyValue('--after').trim() };
+let INFO = null, target = 'host', speed = 8, es = null;
+let data = { before: [], after: [] }, runScenario = null;
+
+function seg(id, cb) {
+  $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+    if (b.disabled) return;
+    $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v);
+  });
+}
+seg('#target', v => { target = v; fillScenarios(); provenance(); resetRun(); });
+seg('#speed', v => speed = +v);
+
+function provenance() {
+  if (target === 'renode') {
+    $('#prov-target').innerHTML = 'Cross-compiled <code>main.elf</code> on Renode STM32H743 model<span class="tag emu">EMULATED MCU, NOT SILICON</span>';
+    $('#prov-link').innerHTML = 'UART5 registers bridged to TCP; same 4 B in / 6 B out frames';
+  } else {
+    $('#prov-target').innerHTML = '<code>host/pid_node</code>: firmware loop, host gcc build<span class="tag real">REAL CODE, x86</span>';
+    $('#prov-link').innerHTML = 'Pseudo-terminal, same 4 B in / 6 B out UART frames as UART5';
+  }
+}
+
+function fillScenarios() {
+  const sel = $('#scenario'), prev = sel.value;
+  sel.innerHTML = '';
+  for (const [k, s] of Object.entries(INFO.scenarios)) {
+    if (target === 'renode' && !s.firmware) continue;
+    const o = document.createElement('option'); o.value = k; o.textContent = s.title; sel.appendChild(o);
+  }
+  if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+}
+
+async function init() {
+  INFO = await (await fetch('/api/info')).json();
+  const b = INFO.builds.before, a = INFO.builds.after;
+  $('#revs').innerHTML = `before <b style="color:var(--before)">${b.rev}</b> (${esc(b.subject.slice(0, 48))}) &nbsp;vs&nbsp; after <b style="color:var(--after)">${a.rev}</b> ${a.dirty ? '+ local edits ' : ''}on <code>${esc(a.branch)}</code>`
+    + ` &nbsp;|&nbsp; ELF .text ${b.elf_text ?? '?'} B -> ${a.elf_text ?? '?'} B`;
+  $('#lg-before').textContent = `before (${b.rev})`; $('#lg-after').textContent = `after (${a.rev})`;
+  const env = INFO.env;
+  $('#footer').textContent += ` Toolchain: ${env.arm_gcc[0] || 'arm-none-eabi-gcc missing'}; ${env.host_gcc[0] || ''}; ${env.renode[0] || 'Renode missing'}.`;
+  if (!env.renode.length) $('#target button[data-v=renode]').disabled = true;
+  fillScenarios(); provenance(); draw();
+}
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+
+// ---- plotting ----------------------------------------------------------------
+function niceTicks(lo, hi, n) {
+  const span = hi - lo, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0);
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+function plot(canvas, series, opt) {
+  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.height / (canvas._dpr || 1);
+  if (!canvas._dpr) { canvas._h = canvas.height; }
+  canvas.width = W * dpr; canvas.height = canvas._h * dpr; canvas.style.height = canvas._h + 'px'; canvas._dpr = dpr;
+  const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const h = canvas._h, L = 52, R = 12, T = 10, B = 26, pw = W - L - R, ph = h - T - B;
+  ctx.clearRect(0, 0, W, h);
+  const [x0, x1] = opt.x, [y0, y1] = opt.y;
+  const X = x => L + (x - x0) / (x1 - x0) * pw, Y = y => T + (1 - (y - y0) / (y1 - y0)) * ph;
+  // forbidden bands
+  ctx.fillStyle = 'rgba(179,38,30,0.07)';
+  for (const [a, b] of opt.bands || []) {
+    const ya = Y(Math.min(Math.max(b, y0), y1)), yb = Y(Math.max(Math.min(a, y1), y0));
+    if (yb > ya) ctx.fillRect(L, ya, pw, yb - ya);
+  }
+  ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#5f6670'; ctx.strokeStyle = '#e6e9ec'; ctx.lineWidth = 1;
+  for (const t of niceTicks(y0, y1, 5)) { ctx.beginPath(); ctx.moveTo(L, Y(t) + .5); ctx.lineTo(L + pw, Y(t) + .5); ctx.stroke(); ctx.textAlign = 'right'; ctx.fillText(t, L - 6, Y(t) + 4); }
+  for (const t of niceTicks(x0, x1, 10)) { ctx.beginPath(); ctx.moveTo(X(t) + .5, T); ctx.lineTo(X(t) + .5, T + ph); ctx.stroke(); ctx.textAlign = 'center'; ctx.fillText(t + ' s', X(t), h - 8); }
+  if (opt.zero !== undefined && opt.zero > y0 && opt.zero < y1) { ctx.strokeStyle = '#9aa1a8'; ctx.beginPath(); ctx.moveTo(L, Y(opt.zero) + .5); ctx.lineTo(L + pw, Y(opt.zero) + .5); ctx.stroke(); }
+  if (opt.bandLabel) { ctx.fillStyle = 'rgba(179,38,30,0.75)'; ctx.textAlign = 'left'; ctx.fillText(opt.bandLabel, L + 8, T + ph - 8); }
+  if (opt.event !== undefined) {
+    ctx.strokeStyle = '#1a1d21'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(X(opt.event) + .5, T); ctx.lineTo(X(opt.event) + .5, T + ph); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#1a1d21'; ctx.textAlign = 'left'; ctx.fillText(opt.eventLabel, X(opt.event) + 5, T + 12);
+  }
+  ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
+  for (const s of series) {
+    if (!s.pts.length) continue;
+    ctx.strokeStyle = s.color; ctx.lineWidth = s.width || 2; ctx.setLineDash(s.dash || []);
+    ctx.beginPath(); s.pts.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.stroke();
+  }
+  ctx.restore(); ctx.setLineDash([]);
+  ctx.strokeStyle = '#1a1d21'; ctx.strokeRect(L + .5, T + .5, pw, ph);
+}
+function range(vals, minSpan, pad) {
+  vals = vals.filter(Number.isFinite); if (!vals.length) vals = [0];
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi - lo < minSpan) { const m = (hi + lo) / 2; lo = m - minSpan / 2; hi = m + minSpan / 2; }
+  const p = (hi - lo) * pad; return [lo - p, hi + p];
+}
+let raf = 0;
+function draw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawNow(); }); }
+function drawNow() {
+  const s = INFO && INFO.scenarios[runScenario || $('#scenario').value];
+  const dur = s ? s.duration : 150;
+  const all = [...data.before, ...data.after];
+  const sp = (data.after.length ? data.after : data.before).map(r => [r.t, r.sp]);
+  const tasR = all.length ? range(all.map(r => r.tas).concat(sp.map(p => p[1])), 20, 0.08) : [110, 190];
+  const uR = all.length ? range(all.map(r => r.u / 1000).concat([0]), 10, 0.1) : [-6, 12];
+  const ev = s ? s.event_time : undefined, evl = s ? (s.gust ? `gust ${s.gust > 0 ? '+' : ''}${s.gust} kt` : 'setpoint step') : '';
+  plot($('#c-tas'), [
+    { pts: sp, color: '#1a1d21', width: 1.25, dash: [5, 4] },
+    { pts: data.before.map(r => [r.t, r.tas]), color: COL.before },
+    { pts: data.after.map(r => [r.t, r.tas]), color: COL.after }], { x: [0, dur], y: tasR, event: ev, eventLabel: evl });
+  plot($('#c-u'), [
+    { pts: data.before.map(r => [r.t, r.u / 1000]), color: COL.before },
+    { pts: data.after.map(r => [r.t, r.u / 1000]), color: COL.after }],
+    { x: [0, dur], y: uR, zero: 0, bands: [[-1e9, 0], [INFO ? INFO.t_max / 1000 : 10, 1e9]], event: ev, eventLabel: evl,
+      bandLabel: 'negative thrust: engine cannot produce this' });
+}
+window.addEventListener('resize', draw);
+
+// ---- live run ----------------------------------------------------------------
+const fmt = (v, d = 1, none = 'never') => Number.isFinite(v) ? v.toFixed(d) : none;
+const kN = v => Number.isFinite(v) ? (v / 1000).toFixed(2) : 'NaN';
+function live(build) {
+  const d = data[build], k = build === 'before' ? 'b' : 'a';
+  if (!d.length) return;
+  const r = d[d.length - 1], bad = d.filter(x => !(x.u >= 0 && x.u <= INFO.t_max)).length;
+  $(`#lv-${k}-tas`).innerHTML = `${fmt(r.tas, 1, 'NaN')} <small>kt</small>`;
+  $(`#lv-${k}-u`).innerHTML = `${kN(r.u)} <small>kN</small>`;
+  $(`#lv-${k}-u`).classList.toggle('bad', !(r.u >= 0 && r.u <= INFO.t_max));
+  $(`#lv-${k}-bad`).innerHTML = `${bad} <small>of ${d.length}</small>`;
+  $(`#lv-${k}-bad`).classList.toggle('bad', bad > 0);
+}
+const status = { before: '', after: '' };
+function setStatus() { $('#status').innerHTML = ['before', 'after'].map(b => `<b style="color:${COL[b]}">${b}</b>: ${esc(status[b])}`).join(' &nbsp;&nbsp; '); }
+function consoleLine(build, line) {
+  const c = $('#console'), el = document.createElement('div'); el.className = build;
+  el.textContent = `[${build}] ${line.replace(/^\d\d:\d\d:\d\d\.\d+ /, '')}`; c.appendChild(el); c.scrollTop = c.scrollHeight;
+}
+const metricsDone = {};
+function renderMetrics() {
+  const b = metricsDone.before, a = metricsDone.after, rows = [
+    ['Overshoot past setpoint', m => fmt(m.overshoot_kt, 2) + ' kt'],
+    ['Overshoot (% of initial error)', m => fmt(m.overshoot_pct, 1) + ' %'],
+    ['Settling time (2 %)', m => fmt(m.settle_s, 1) + ' s'],
+    ['Rise time (90 %)', m => fmt(m.rise_s, 1) + ' s'],
+    ['Min thrust command', m => kN(m.cmd_min_N) + ' kN'],
+    ['Max thrust command', m => kN(m.cmd_max_N) + ' kN'],
+    [`Commands outside [0, ${INFO.t_max / 1000}] kN`, m => String(m.cmd_out_of_range)],
+    ['Final error', m => (m.final_err_kt >= 0 ? '+' : '') + fmt(m.final_err_kt, 3, 'NaN') + ' kt']];
+  $('#metrics tbody').innerHTML = rows.map(([n, f]) => `<tr><td>${n}</td><td class="b">${b ? f(b) : '…'}</td><td class="a">${a ? f(a) : '…'}</td></tr>`).join('');
+}
+function resetRun() {
+  if (es) { es.close(); es = null; }
+  data = { before: [], after: [] }; runScenario = null; for (const k in metricsDone) delete metricsDone[k];
+  ['b', 'a'].forEach(k => ['tas', 'u', 'bad'].forEach(f => { const el = $(`#lv-${k}-${f}`); el.textContent = '-'; el.classList.remove('bad'); }));
+  $('#console').innerHTML = ''; status.before = status.after = '';
+  $('#status').textContent = 'Pick a scenario and press Run. Both builds run at the same time against identical plants.';
+  $('#metrics tbody').innerHTML = '<tr><td colspan="3" style="text-align:left;color:var(--muted)">Run a scenario to measure.</td></tr>';
+  setRunning(false); draw();
+}
+function setRunning(on) {
+  $('#run').disabled = on; $('#run').textContent = on ? 'Running…' : 'Run before + after';
+  $('#scenario').disabled = on;
+  document.querySelectorAll('#target button').forEach(b => b.disabled = on || (b.dataset.v === 'renode' && !(INFO && INFO.env.renode.length)));
+}
+$('#scenario').onchange = resetRun;
+$('#run').onclick = () => {
+  resetRun();
+  runScenario = $('#scenario').value; renderMetrics(); setRunning(true);
+  es = new EventSource(`/api/run?target=${target}&scenario=${runScenario}&speed=${speed}`);
+  es.addEventListener('sample', e => { const r = JSON.parse(e.data); for (const f of ['tas', 'u']) if (r[f] === null) r[f] = NaN; data[r.build].push(r); status[r.build] = `t = ${fmt(r.t)} s`; live(r.build); setStatus(); draw(); });
+  es.addEventListener('status', e => { const r = JSON.parse(e.data); status[r.build] = r.msg; setStatus(); });
+  es.addEventListener('log', e => { const r = JSON.parse(e.data); consoleLine(r.build, r.line); });
+  es.addEventListener('done', e => { const r = JSON.parse(e.data); metricsDone[r.build] = r.metrics; status[r.build] = `done, ${r.samples} UART exchanges`; setStatus(); renderMetrics(); consoleLine(r.build, `run complete: ${r.samples} frames exchanged`); });
+  es.addEventListener('error', e => { if (e.data) { const r = JSON.parse(e.data); status[r.build] = 'ERROR ' + r.msg; setStatus(); consoleLine(r.build, 'ERROR ' + r.msg); } else if (es && es.readyState !== 1) { es.close(); es = null; setRunning(false); $('#status').textContent = 'run request failed'; } });
+  es.addEventListener('end', () => { es.close(); es = null; setRunning(false); });
+};
+
+// ---- tests -------------------------------------------------------------------
+$('#unit-run').onclick = async () => {
+  $('#unit-run').disabled = true; $('#unit-sum').textContent = 'running ./host/pid_test …';
+  let r;
+  try { r = await (await fetch('/api/unit')).json(); }
+  catch (e) { $('#unit-sum').textContent = 'error: ' + e; $('#unit-run').disabled = false; return; }
+  $('#unit-out').textContent = r.stdout;
+  const n = (r.stdout.match(/^ok:/mg) || []).length, f = (r.stdout.match(/^FAIL/mg) || []).length;
+  $('#unit-sum').innerHTML = `<span class="pf ${r.exit ? 'FAIL' : 'PASS'}">${r.exit ? 'FAIL' : 'PASS'}</span> ${n} passed, ${f} failed`;
+  $('#unit-run').disabled = false;
+};
+document.querySelectorAll('.tests .card[data-build]').forEach(card => {
+  const btn = card.querySelector('.chk');
+  btn.onclick = async () => {
+    const build = card.dataset.build, tgt = target;
+    btn.disabled = true;
+    card.querySelector('.summary').textContent = tgt === 'renode' ? 'booting firmware on Renode, running scenarios …' : 'running scenarios against host build …';
+    card.querySelector('tbody').innerHTML = '';
+    let r;
+    try { r = await (await fetch(`/api/check?build=${build}&target=${tgt}`)).json(); }
+    catch (e) { r = { error: String(e) }; }
+    btn.disabled = false;
+    if (r.error) { card.querySelector('.summary').textContent = 'error: ' + r.error; return; }
+    const fails = r.results.filter(x => !x.ok).length;
+    card.querySelector('.summary').innerHTML = `<span class="pf ${fails ? 'FAIL' : 'PASS'}">${fails ? 'FAIL' : 'PASS'}</span> ${r.results.length - fails} of ${r.results.length} requirements met <span style="font-weight:400;color:var(--muted)">(${tgt === 'renode' ? 'firmware ELF on Renode' : 'host build'})</span>`;
+    card.querySelector('tbody').innerHTML = r.results.map(x =>
+      `<tr><td><b>${x.id}</b> ${esc(x.scenario)}: ${esc(x.desc)}</td><td>${fmt(x.value, 2)}</td><td><span class="pf ${x.ok ? 'PASS' : 'FAIL'}">${x.ok ? 'PASS' : 'FAIL'}</span></td></tr>`).join('');
+  };
+});
+init();
+</script>
+</body>
+</html>

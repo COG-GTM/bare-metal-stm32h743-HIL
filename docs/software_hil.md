@@ -59,12 +59,12 @@ python3 host/plant.py --ref-kt 120 --step-kt 150 --step-time 60 --duration 120
 ![software HIL step response](software_hil_step_120_150kt.png)
 
 ```
-step 120.0 -> 150.0 kt: rise(90%)=9.2 s  overshoot=11.4%  settle(2%)=51.4 s  final err=-0.27 kt
+event 120.0 -> 150.0 kt @ t=60s: rise(90%)=9.4s  overshoot=10.7% (3.21 kt)  settle(2%)=51.1s  final err=-0.260 kt  thrust cmd [43, 10000] N, 0 samples outside actuator range
 ```
 
 The controller starts cold (zero integral state, zero thrust) at 120 kt, so the
 first 40 s show the integrator winding up to trim thrust (~2.7 kN) against
-drag. The 30 kt step then produces a 10.4 kN thrust spike, ~11 % overshoot and
+drag. The 30 kt step then drives the command to the 10 kN actuator limit, ~11 % overshoot and
 a slow tail as the integrator re-trims — a useful, honest picture of the gains
 before anything is flashed.
 
@@ -109,3 +109,50 @@ host / emulated target / (and by construction) hardware.
 Note: the README describes the header as `'A'`; the firmware (and therefore
 `hil_protocol.h`) uses `'H'`. Keep the Simulink receive block in sync with the
 constant in `hil_protocol.h`.
+
+## Change: output saturation + anti-windup in `src/pid.c`
+
+The original law had no notion of actuator limits. Whenever the airspeed is
+above the setpoint by more than ~6 kt the PID asks for **negative thrust**,
+which the plant (and a real engine) clamps to 0, while the integrator keeps
+accumulating the error the actuator cannot act on. When the airspeed comes back
+the wound-down integrator has to be burned off, so the aircraft sinks well
+below the setpoint.
+
+`pid_set_limits()` now gives the law its actuator range (`include/ctrl_config.h`:
+0 to 10 kN, the same range as the Saturation block in `Simulink/uart.slx` and
+`host/plant.py`, shared by firmware and host build), the output is clamped, and
+the integral is only committed when it does not drive a saturated output further
+into saturation (conditional integration). Inside the limits the law is
+bit-for-bit unchanged; the speed-up step only touches the 10 kN cap for 0.5 s.
+
+| Scenario (`host/scenarios.py`) | Run on | Overshoot before -> after | Settle (2%) before -> after | Cmds outside [0, 10] kN |
+|---|---|---|---|---|
+| slow-down 150 -> 120 kt | host build | 7.66 -> 0.95 kt | 61.2 -> 46.6 s | 169 -> 0 |
+| +25 kt gust at 155.5 kt | firmware ELF on Renode | 4.74 -> 1.98 kt | 56.2 -> 50.0 s | 72 -> 0 |
+| -25 kt gust at 155.5 kt (thrust ceiling) | firmware ELF on Renode | 3.72 -> 3.65 kt | 53.0 -> 52.9 s | 2 -> 0 |
+| speed-up 120 -> 150 kt (regression guard) | host build | 3.44 -> 3.21 kt | 51.5 -> 51.1 s | 5 -> 0 |
+
+![slow-down, host build](anti_windup_slowdown_host.png)
+![gust, firmware on Renode](anti_windup_gust_renode.png)
+
+```sh
+make all host test          # firmware ELF, host build, unit tests (incl. saturation/anti-windup)
+make hil-check              # closed-loop requirements against host/pid_node
+make renode-check           # same requirements against main.elf on Renode (both gust scenarios)
+make baseline               # build c55587e (pre-change main) into build/baseline
+python3 host/hil_check.py --controller build/baseline/host/pid_node   # baseline: 8 of 10 FAIL
+python3 host/compare.py --scenario gust --renode                      # before/after plot
+make dashboard              # live before/after telemetry on http://localhost:8080
+```
+
+The dashboard (`host/dashboard/`) runs both builds at once against identical
+plants and streams every UART exchange to the browser; with "Firmware ELF on
+Renode" it boots both ELFs on two Renode instances. It also runs the unit tests
+(current checkout) and the closed-loop acceptance checks (either build).
+
+What is real vs. simulated: `src/pid.c`, the firmware loop and the UART framing
+are the real code (host gcc build, or the cross-compiled ELF executing on
+Renode's emulated Cortex-M7 / STM32H743 peripherals, not silicon). The aircraft
+is `host/plant.py`, a Python port of the Simulink point-mass model; the gusts are
+modelled as instantaneous +25 kt / -25 kt airspeed disturbances.

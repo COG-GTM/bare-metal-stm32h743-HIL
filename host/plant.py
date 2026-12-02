@@ -80,10 +80,11 @@ def read_exact(fd, n, timeout=10.0):
 
 def recv_frame(fd):
     """Sync on header 'H', return float32 payload, expect '\\0' terminator."""
-    while True:
-        b = read_exact(fd, 1)
-        if b == b"H":
+    for _ in range(64):
+        if read_exact(fd, 1) == b"H":
             break
+    else:
+        raise ValueError("no frame header in 64 bytes")
     payload = read_exact(fd, 4)
     term = read_exact(fd, 1)
     if term != b"\0":
